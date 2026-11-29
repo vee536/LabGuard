@@ -1,0 +1,26 @@
+CREATE DATABASE IF NOT EXISTS labguard_db;
+USE labguard_db;
+CREATE TABLE IF NOT EXISTS equipment (
+ id INT AUTO_INCREMENT PRIMARY KEY,
+ name VARCHAR(150) NOT NULL,
+ category VARCHAR(80) NOT NULL,
+ location VARCHAR(150) NOT NULL,
+ last_service DATE NOT NULL
+);
+CREATE TABLE IF NOT EXISTS readings (
+ id INT AUTO_INCREMENT PRIMARY KEY,
+ equipment_id INT NOT NULL,
+ reading_date DATE NOT NULL,
+ temperature FLOAT NOT NULL,
+ vibration FLOAT NOT NULL,
+ usage_hours FLOAT NOT NULL,
+ FOREIGN KEY (equipment_id) REFERENCES equipment(id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS maintenance (
+ id INT AUTO_INCREMENT PRIMARY KEY,
+ equipment_id INT NOT NULL,
+ maintenance_date DATE NOT NULL,
+ description TEXT NOT NULL,
+ cost DECIMAL(10,2) NOT NULL DEFAULT 0,
+ FOREIGN KEY (equipment_id) REFERENCES equipment(id) ON DELETE CASCADE
+);
