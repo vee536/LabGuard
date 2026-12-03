@@ -63,6 +63,10 @@ def risk(t,v,u,last):
     if days>90: s+=1; why.append("Service overdue")
     return s,("High" if s>=3 else "Medium" if s>=1 else "Low"),(", ".join(why) if why else "Within set limits")
 
+def color_status(v):
+    colors={"High":"#f06472","Medium":"#f2ad4f","Low":"#27c58b"}
+    return f"color:{colors.get(v,'#9fb0c6')};font-weight:600"
+
 def report():
     eq=query("SELECT * FROM equipment ORDER BY name")
     latest=query("""SELECT r.* FROM readings r JOIN (SELECT equipment_id,MAX(id) mid FROM readings GROUP BY equipment_id) x ON r.id=x.mid""")
@@ -99,6 +103,11 @@ div[data-testid="stMetric"] [data-testid="stMetricValue"]{color:#f5f8ff!importan
 div[data-testid="stForm"]{background:#111e31;border:1px solid #263a55;border-radius:15px;padding:18px}
 [data-testid="stDataFrame"]{border:1px solid #263a55;border-radius:12px;overflow:hidden}
 hr{border-color:#263a55}
+div[data-testid="stMetric"]{transition:transform .15s,border-color .15s}
+div[data-testid="stMetric"]:hover{transform:translateY(-2px);border-color:#3a6fb0}
+.hero{border-left:4px solid #36a5d6}
+.stButton>button:hover,.stDownloadButton>button:hover{filter:brightness(1.12)}
+div[data-testid="stAlert"]{border-radius:12px}
 </style>
 """,unsafe_allow_html=True)
 
@@ -130,7 +139,8 @@ if page=="Overview":
         chart=data[data.Status!="No readings"].Status.value_counts().rename_axis("Risk").reset_index(name="Count") if total else pd.DataFrame()
         if not chart.empty:
             fig=px.pie(chart,names="Risk",values="Count",hole=.65,color="Risk",color_discrete_map={"Low":"#27c58b","Medium":"#f2ad4f","High":"#f06472"})
-            fig.update_layout(paper_bgcolor="rgba(0,0,0,0)",font_color="#dce7f5",margin=dict(t=10,b=10,l=5,r=5),legend_title_text="")
+            fig.update_layout(height=340,paper_bgcolor="rgba(0,0,0,0)",font_color="#dce7f5",margin=dict(t=10,b=10,l=5,r=5),legend_title_text="")
+            fig.update_traces(textfont_color="#ffffff")
             st.plotly_chart(fig,use_container_width=True)
         else: st.info("Add equipment and readings to display the health chart.")
     with right:
@@ -144,7 +154,7 @@ if page=="Overview":
         if missing: st.info(f"{missing} asset(s) need their first monitoring reading.")
     st.subheader("Equipment status")
     if data.empty: st.info("No equipment registered. Open Equipment to add your first asset.")
-    else: st.dataframe(data.drop(columns=["id","Reason"]),use_container_width=True,hide_index=True)
+    else: st.dataframe(data.drop(columns=["id","Reason"]).style.map(color_status,subset=["Status"]),use_container_width=True,hide_index=True)
     st.subheader("Latest monitoring activity")
     recent=query("""SELECT e.name Equipment,r.reading_date Date,r.temperature Temperature_C,r.vibration Vibration,r.usage_hours Usage_Hours FROM readings r JOIN equipment e ON e.id=r.equipment_id ORDER BY r.id DESC LIMIT 6""")
     if recent.empty: st.caption("No readings recorded yet.")
@@ -207,7 +217,7 @@ elif page=="Predictive Analysis":
             elif r.Status=="Medium": st.warning(f"🟠 **{r.Equipment} — MEDIUM RISK** · {r['Risk Score']}/4 · {r.Reason}")
             elif r.Status=="Low": st.success(f"🟢 **{r.Equipment} — LOW RISK** · Operating within set limits")
             else: st.info(f"⚪ **{r.Equipment}** · Record a reading to calculate risk.")
-        st.dataframe(data.drop(columns=["id"]),use_container_width=True,hide_index=True)
+        st.dataframe(data.drop(columns=["id"]).style.map(color_status,subset=["Status"]),use_container_width=True,hide_index=True)
 
 elif page=="Maintenance":
     hero("Maintenance Center","Log inspections, repairs and servicing history.","SERVICE MANAGEMENT")
@@ -234,7 +244,7 @@ elif page=="Reports":
     st.subheader("Equipment risk report")
     if data.empty: st.info("No equipment data available.")
     else:
-        st.dataframe(data.drop(columns=["id"]),use_container_width=True,hide_index=True)
+        st.dataframe(data.drop(columns=["id"]).style.map(color_status,subset=["Status"]),use_container_width=True,hide_index=True)
         st.download_button("Download risk report CSV",data.drop(columns=["id"]).to_csv(index=False).encode(), "labguard_risk_report.csv","text/csv")
     for title,sql,filename in [
         ("Monitoring records","SELECT e.name Equipment,r.reading_date Date,r.temperature Temperature,r.vibration Vibration,r.usage_hours Usage_Hours FROM readings r JOIN equipment e ON e.id=r.equipment_id ORDER BY r.id DESC","labguard_readings.csv"),
